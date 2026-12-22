@@ -15,7 +15,7 @@ jobs:
       - name: Unzip KidFaceLock.zip if present
         run: |
           if [ -f "KidFaceLock.zip" ]; then
-            unzip -o KidFaceLock.zip
+            python3 -c "import zipfile; zipfile.ZipFile('KidFaceLock.zip').extractall('.')"
           fi
 
       - name: Set up JDK 17
