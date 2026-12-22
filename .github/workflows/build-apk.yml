@@ -41,6 +41,12 @@ jobs:
               b = open(boot, "r", encoding="utf-8").read()
               b = b.replace('            action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||\n', '')
               open(boot, "w", encoding="utf-8").write(b)
+
+          main_kt = "app/src/main/java/com/kidfacelock/app/ui/MainActivity.kt"
+          if os.path.exists(main_kt):
+              m = open(main_kt, "r", encoding="utf-8").read()
+              m = m.replace('@SuppressLint("BatteryLife")', '')
+              open(main_kt, "w", encoding="utf-8").write(m)
           EOF
           test -f app/build.gradle.kts
           ls -la app/
