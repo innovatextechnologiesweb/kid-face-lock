@@ -12,11 +12,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip KidFaceLock.zip if present
+      - name: Extract KidFaceLock.zip cleanly
         run: |
-          if [ -f "KidFaceLock.zip" ]; then
-            python3 -c "import zipfile; zipfile.ZipFile('KidFaceLock.zip').extractall('.')"
-          fi
+          python3 - << 'EOF'
+          import os, zipfile
+
+          if os.path.exists("KidFaceLock.zip"):
+              with zipfile.ZipFile("KidFaceLock.zip", "r") as z:
+                  for info in z.infolist():
+                      clean = info.filename.replace("\\", "/")
+                      if clean.endswith("/"):
+                          os.makedirs(clean, exist_ok=True)
+                      else:
+                          parent = os.path.dirname(clean)
+                          if parent:
+                              os.makedirs(parent, exist_ok=True)
+                          with z.open(info) as src, open(clean, "wb") as dst:
+                              dst.write(src.read())
+
+          layout = "app/src/main/res/layout/activity_main.xml"
+          if os.path.exists(layout):
+              txt = open(layout, "r", encoding="utf-8").read()
+              txt = txt.replace('android:stepSize="2"', 'android:stepSize="1"')
+              open(layout, "w", encoding="utf-8").write(txt)
+
+          boot = "app/src/main/java/com/kidfacelock/app/receiver/BootReceiver.kt"
+          if os.path.exists(boot):
+              b = open(boot, "r", encoding="utf-8").read()
+              b = b.replace('            action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||\n', '')
+              open(boot, "w", encoding="utf-8").write(b)
+          EOF
+          test -f app/build.gradle.kts
+          ls -la app/
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -24,13 +51,20 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Configure Android SDK
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          if [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
 
       - name: Build Debug APK
-        run: gradle assembleDebug
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
